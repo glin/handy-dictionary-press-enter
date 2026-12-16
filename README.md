@@ -29,7 +29,7 @@ The agent links the hook, sets up your dictionary, runs the check, and offers to
 
 ## Install
 
-Handy runs `hooks/transcription` from its data folder on every transcript. On Linux the folder is `~/.local/share/com.pais.handy`. Link the hook there, and put your dictionary beside the link:
+Handy runs `hooks/transcription` from its data folder on every transcript. On Linux the folder is `~/.local/share/com.pais.handy`. From the repo root, link the hook there and start an empty dictionary beside the link:
 
 ```bash
 hooks=~/.local/share/com.pais.handy/hooks
@@ -38,7 +38,13 @@ ln -s "$PWD/transcription" "$hooks/transcription"
 cp replacements.example.txt "$hooks/replacements.txt"
 ```
 
-The hook reads `replacements.txt` from the folder that holds the link. The dictionary can also be a link to a file you keep in your own dotfiles. Handy uses the hook from the next dictation. A restart is not necessary.
+The hook reads `replacements.txt` from the folder that holds the link. To keep the dictionary under version control, make it a link to a file in your own dotfiles repo in place of the copy:
+
+```bash
+ln -s ~/dotfiles/handy/replacements.txt "$hooks/replacements.txt"
+```
+
+Handy uses the hook from the next dictation. A restart is not necessary.
 
 To remove the hook, delete the link. Handy then pastes transcripts unchanged.
 

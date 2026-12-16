@@ -3,9 +3,7 @@
 # The left side matches whole words and ignores case. Spaces on the left match any run of spaces.
 # The right side is pasted exactly as written. Longer phrases apply before shorter ones.
 # Edits apply on the next dictation. Lines that start with # are comments.
-
-# A name the model hears as a common word
-Seoul => Sol
-
-# A product name the model splits
-pause it connect => Posit Connect
+#
+# Examples. Remove the # to use one.
+# Seoul => Sol
+# pause it connect => Posit Connect

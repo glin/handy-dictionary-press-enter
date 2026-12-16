@@ -8,10 +8,10 @@ The user's dictionary is personal. Never commit it to this repo.
 
 1. Confirm that Handy is installed and has started once. `./dictation check` reports a missing data folder.
 2. Ask the user where to keep the dictionary. A file in their own dotfiles repo keeps it under version control. The default is a plain file in Handy's hooks folder.
-3. Link the hook and the dictionary into Handy's hooks folder, as the README's Install section shows. If either file already exists there, show it to the user and ask before you replace it.
+3. From the repo root, link the hook and the dictionary into Handy's hooks folder, as the README's Install section shows. A new dictionary starts from `replacements.example.txt`, which holds no active rules. If either file already exists there, show it to the user and ask before you replace it.
 4. On Linux, set up ydotool for "press enter", as the README's ydotool section shows. That step needs sudo, so give the user the commands.
-5. Run `./dictation check`. Every line must read `ok` or `note`.
-6. Ask the user to permit one line in their global agent instructions, so a later session finds this guide. The file is `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex:
+5. Run `./dictation check`. Fix each line that reads `missing`, then run it again.
+6. Ask the user to permit one line in their global agent instructions, so a later session finds this guide. Replace the placeholder with the absolute path of this repo. The file is `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex:
 
    ```text
    - Dictation: to fix a word the dictation gets wrong, follow "Update the dictionary" in <this repo's path>/AGENTS.md.
