@@ -1,0 +1,97 @@
+#!/usr/bin/python3 -I
+"""Check the install, show what Handy heard, and try text against the live dictionary.
+
+  ./dictation check            report the hook, the dictionary and ydotool
+  ./dictation history [N]      the last N transcripts (default 10), and what the hook pastes for each
+  ./dictation test TEXT        what the hook pastes for TEXT, with "[enter]" for a key press
+"""
+import os
+import sqlite3
+import subprocess
+import sys
+
+REPO_HOOK = os.path.join(os.path.dirname(os.path.realpath(__file__)), "transcription")
+
+if sys.platform == "darwin":
+    DATA = os.path.expanduser("~/Library/Application Support/com.pais.handy")
+else:
+    DATA = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "com.pais.handy")
+HOOK = os.path.join(DATA, "hooks", "transcription")
+DICTIONARY = os.path.join(DATA, "hooks", "replacements.txt")
+HISTORY = os.path.join(DATA, "history.db")
+
+
+def run_hook(text):
+    """Return what the installed hook pastes for text, without pressing a key."""
+    env = dict(os.environ, HANDY_HOOK_DRY_RUN="1")
+    done = subprocess.run([HOOK], input=text, capture_output=True, text=True, env=env, timeout=10)
+    return done.stdout + (" [enter]" if "[enter]" in done.stderr else "")
+
+
+def check():
+    problems = 0
+
+    def report(ok, message):
+        nonlocal problems
+        print(("ok       " if ok else "missing  ") + message)
+        problems += not ok
+
+    if not os.path.isdir(DATA):
+        report(False, f"Handy data folder {DATA}. Start Handy once, then run this again.")
+        return 1
+    linked = os.path.realpath(HOOK) == REPO_HOOK
+    report(linked and os.access(HOOK, os.X_OK), f"hook {HOOK} links to {REPO_HOOK}")
+    if os.path.isfile(DICTIONARY):
+        target = os.path.realpath(DICTIONARY)
+        with open(target, encoding="utf-8") as f:
+            rules = sum(1 for line in f if "=>" in line and not line.lstrip().startswith("#"))
+        report(True, f"dictionary {target} ({rules} rules)")
+        repo = subprocess.run(
+            ["git", "-C", os.path.dirname(target), "rev-parse", "--show-toplevel"],
+            capture_output=True, text=True,
+        )
+        if repo.returncode == 0:
+            print(f"note     the dictionary is in the git repo {repo.stdout.strip()}. Commit edits there.")
+        else:
+            print("note     the dictionary is not under version control")
+    else:
+        report(False, f"dictionary {DICTIONARY}")
+    if sys.platform.startswith("linux"):
+        socket = os.environ.get("YDOTOOL_SOCKET") or f"/run/user/{os.getuid()}/.ydotool_socket"
+        report(os.access("/usr/bin/ydotool", os.X_OK), "/usr/bin/ydotool, for press enter")
+        report(os.path.exists(socket), f"ydotoold socket {socket}, for press enter")
+    else:
+        print("note     press enter needs Linux. The dictionary still works.")
+    return 1 if problems else 0
+
+
+def history(limit):
+    if not os.path.isfile(HISTORY):
+        print(f"no history at {HISTORY}")
+        return 1
+    db = sqlite3.connect(f"file:{HISTORY}?mode=ro", uri=True)
+    rows = db.execute(
+        "select id, title, transcription_text from transcription_history order by id desc limit ?", (limit,)
+    ).fetchall()
+    for row_id, title, heard in reversed(rows):
+        print(f"#{row_id} {title}\n  heard:  {heard}")
+        pasted = run_hook(heard) if os.path.exists(HOOK) else heard
+        if pasted != heard:
+            print(f"  pasted: {pasted}")
+    return 0
+
+
+def main(args):
+    if args[:1] == ["check"]:
+        return check()
+    if args[:1] == ["history"] and len(args) <= 2:
+        return history(int(args[1]) if len(args) == 2 else 10)
+    if args[:1] == ["test"] and len(args) >= 2:
+        print(run_hook(" ".join(args[1:])))
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
