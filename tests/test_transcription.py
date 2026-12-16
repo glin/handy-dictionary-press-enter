@@ -1,15 +1,16 @@
 """Run the hook the way Handy does: transcript on stdin, pasted text on stdout.
 
 Run from the repo root: python3 -I -m unittest discover -s tests
-HANDY_HOOK names another hook file to test.
+HANDY_HOOK names another hook script to test.
 """
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 
 HOOK = os.environ.get("HANDY_HOOK") or os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "..", "transcription"
+    os.path.dirname(os.path.abspath(__file__)), "..", "transcription.py"
 )
 
 RULES = """\
@@ -30,7 +31,7 @@ def run(text, rules=RULES):
             f.write(rules)
         env = dict(os.environ, HANDY_HOOK_DRY_RUN="1", HANDY_HOOK_REPLACEMENTS=path)
         done = subprocess.run(
-            [HOOK], input=text, capture_output=True, text=True, env=env, timeout=10, check=True
+            [sys.executable, "-I", HOOK], input=text, capture_output=True, text=True, env=env, timeout=10, check=True
         )
     return done.stdout, "[enter]" in done.stderr
 

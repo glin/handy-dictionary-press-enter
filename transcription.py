@@ -2,13 +2,15 @@
 """Handy transcription hook: fix words from replacements.txt and act on a spoken "press enter".
 
 Handy writes the transcript to stdin and pastes what this prints. Handy runs the file
-hooks/transcription in its data folder, which can be a link to this file.
+hooks/transcription in its data folder. On Linux and macOS that file is a link to this
+script. On Windows it is a copy of the launcher in windows/, which runs this script.
 
 Rules come from replacements.txt in the folder Handy runs the hook from, so a link to this
 file reads the dictionary beside the link. HANDY_HOOK_REPLACEMENTS names another file.
 
 A transcript that ends in "press enter" loses those words. After Handy pastes the rest,
-a background ydotool call presses Enter. The phrase stays text when "not", "don't", "never"
+a background process presses Enter: ydotool on Linux, System Events on macOS, and the
+Windows keyboard API on Windows. The phrase stays text when "not", "don't", "never"
 or "to" comes just before it, so "Do not press enter." is pasted as written. A command
 inside closing quotes also stays text.
 
@@ -24,7 +26,7 @@ REPLACEMENTS = os.environ.get("HANDY_HOOK_REPLACEMENTS") or os.path.join(
 )
 ENTER_LOG = os.path.expanduser("~/.local/state/handy-hook.log")
 
-# Handy sends Shift+Insert about 0.1 s after this hook returns.
+# Handy pastes about 0.1 s after this hook returns.
 # Enter waits long enough to land after the paste.
 ENTER_DELAY_SECONDS = 0.7
 ENTER_KEYCODE = 28  # KEY_ENTER in linux/input-event-codes.h
@@ -88,22 +90,46 @@ def apply_rules(text, pattern, rules):
     return pattern.sub(lambda m: rules[m.lastgroup], text)
 
 
-def press_enter_later():
-    if os.environ.get("HANDY_HOOK_DRY_RUN"):
-        print("[enter]", file=sys.stderr)
-        return
+def enter_command():
+    """Return a command that waits for the paste, then presses Enter."""
+    if sys.platform == "darwin":
+        return [
+            "/usr/bin/osascript",
+            "-e", f"delay {ENTER_DELAY_SECONDS}",
+            "-e", 'tell application "System Events" to key code 36',
+        ]
+    if sys.platform == "win32":
+        return [
+            sys.executable, "-I", "-c",
+            f"import ctypes, time; time.sleep({ENTER_DELAY_SECONDS}); "
+            "user32 = ctypes.windll.user32; "
+            "user32.keybd_event(0x0D, 0, 0, 0); user32.keybd_event(0x0D, 0, 2, 0)",
+        ]
     script = (
         f"sleep {ENTER_DELAY_SECONDS}; "
         f"/usr/bin/ydotool key {ENTER_KEYCODE}:1 {ENTER_KEYCODE}:0 && exit; "
         'status=$?; mkdir -p "$(dirname "$1")" && '
         'echo "$(date -Is) ydotool could not press Enter (exit $status)" >> "$1"'
     )
+    return ["/bin/sh", "-c", script, "sh", ENTER_LOG]
+
+
+def press_enter_later():
+    if os.environ.get("HANDY_HOOK_DRY_RUN"):
+        print("[enter]", file=sys.stderr)
+        return
+    # The key press outlives this hook. It holds none of Handy's pipes, so Handy pastes
+    # without waiting for it.
+    if sys.platform == "win32":
+        detach = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
+    else:
+        detach = {"start_new_session": True}
     subprocess.Popen(
-        ["/bin/sh", "-c", script, "sh", ENTER_LOG],
+        enter_command(),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
-        start_new_session=True,
+        **detach,
     )
 
 

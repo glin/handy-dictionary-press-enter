@@ -10,13 +10,17 @@ import sqlite3
 import subprocess
 import sys
 
-REPO_HOOK = os.path.join(os.path.dirname(os.path.realpath(__file__)), "transcription")
+REPO_HOOK = os.path.join(os.path.dirname(os.path.realpath(__file__)), "transcription.py")
 
-if sys.platform == "darwin":
+if sys.platform == "win32":
+    DATA = os.path.join(os.environ.get("APPDATA", ""), "com.pais.handy")
+elif sys.platform == "darwin":
     DATA = os.path.expanduser("~/Library/Application Support/com.pais.handy")
 else:
     DATA = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "com.pais.handy")
 HOOK = os.path.join(DATA, "hooks", "transcription")
+# On Windows, hooks/transcription is the launcher, and it runs this copy of the script.
+WINDOWS_SCRIPT = os.path.join(DATA, "hooks", "transcription.py")
 DICTIONARY = os.path.join(DATA, "hooks", "replacements.txt")
 HISTORY = os.path.join(DATA, "history.db")
 
@@ -24,7 +28,8 @@ HISTORY = os.path.join(DATA, "history.db")
 def run_hook(text):
     """Return what the installed hook pastes for text, without pressing a key."""
     env = dict(os.environ, HANDY_HOOK_DRY_RUN="1")
-    done = subprocess.run([HOOK], input=text, capture_output=True, text=True, env=env, timeout=10)
+    command = [sys.executable, "-I", WINDOWS_SCRIPT] if sys.platform == "win32" else [HOOK]
+    done = subprocess.run(command, input=text, capture_output=True, text=True, env=env, timeout=10)
     return done.stdout + (" [enter]" if "[enter]" in done.stderr else "")
 
 
@@ -39,8 +44,14 @@ def check():
     if not os.path.isdir(DATA):
         report(False, f"Handy data folder {DATA}. Start Handy once, then run this again.")
         return 1
-    linked = os.path.realpath(HOOK) == REPO_HOOK
-    report(linked and os.access(HOOK, os.X_OK), f"hook {HOOK} links to {REPO_HOOK}")
+    if sys.platform == "win32":
+        for launcher in (HOOK, HOOK + ".exe"):
+            report(os.path.isfile(launcher), f"launcher {launcher}")
+        same = os.path.isfile(WINDOWS_SCRIPT) and open(WINDOWS_SCRIPT, "rb").read() == open(REPO_HOOK, "rb").read()
+        report(same, f"{WINDOWS_SCRIPT} matches {REPO_HOOK}. Copy it again after each update.")
+    else:
+        linked = os.path.realpath(HOOK) == REPO_HOOK
+        report(linked and os.access(HOOK, os.X_OK), f"hook {HOOK} links to {REPO_HOOK}")
     if os.path.isfile(DICTIONARY):
         target = os.path.realpath(DICTIONARY)
         with open(target, encoding="utf-8") as f:
@@ -60,8 +71,8 @@ def check():
         socket = os.environ.get("YDOTOOL_SOCKET") or f"/run/user/{os.getuid()}/.ydotool_socket"
         report(os.access("/usr/bin/ydotool", os.X_OK), "/usr/bin/ydotool, for press enter")
         report(os.path.exists(socket), f"ydotoold socket {socket}, for press enter")
-    else:
-        print("note     press enter needs Linux. The dictionary still works.")
+    elif sys.platform == "darwin":
+        print("note     press enter uses Handy's Accessibility permission, which pasting already needs")
     return 1 if problems else 0
 
 
