@@ -13,7 +13,9 @@ The hook runs in about 10 to 20 ms. It reads no audio and sends nothing over the
 - Python 3.
 - Linux with [ydotool](https://github.com/ReimuNotMoe/ydotool) and its daemon running, for "press enter". Replacements work without it.
 
-Tested on Ubuntu 26.04 with KDE Plasma on Wayland, Parakeet Unified English, and the Shift+Insert paste method.
+Tested on Ubuntu 26.04 with KDE Plasma on Wayland, Parakeet Unified English, and the Shift+Insert paste method. "Press enter" uses no KDE feature. ydotool works under any Linux desktop, on Wayland or X11.
+
+On macOS the dictionary works but is untested. "Press enter" removes the words and presses no key. On Windows, Handy runs the hook only as an executable file, so this Python script does not run there.
 
 ## Install
 
