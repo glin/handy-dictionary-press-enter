@@ -1,4 +1,4 @@
-# handy-hooks
+# handy-dictionary-press-enter
 
 A transcription hook for [Handy](https://github.com/cjpais/Handy), the local push-to-talk dictation app. It adds two things Handy does not have:
 
@@ -24,7 +24,7 @@ Every platform needs Handy with transcription hook support, which version 0.10.3
 Clone this repo, open an agent session in it, and ask:
 
 ```text
-Install handy-hooks for me by following AGENTS.md.
+Install handy-dictionary-press-enter for me by following AGENTS.md.
 ```
 
 The agent installs the hook, sets up your dictionary, runs the check, and offers to add one line to your global agent instructions. After that, any agent session can fix a word for you. Tell it the word, such as "dictation keeps writing Seoul for Sol".
